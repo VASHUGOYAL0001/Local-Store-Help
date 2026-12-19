@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chotu AI — Kirana Command Center</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>Chotu AI</h1>
+        <p class="subtitle">Real-time Kirana Inventory &amp; Batch Manager</p>
+      </div>
+      <div class="top-actions">
+        <button id="undoBtn" class="btn btn-ghost" disabled>Undo Last</button>
+        <button id="alertsBtn" class="btn btn-accent">Run All Alerts</button>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="card kpi">
+        <span class="kpi-label">Total Revenue</span>
+        <strong id="kpiRevenue">₹0</strong>
+      </div>
+      <div class="card kpi">
+        <span class="kpi-label">Est. Profit</span>
+        <strong id="kpiProfit" class="text-green">₹0</strong>
+      </div>
+      <div class="card kpi">
+        <span class="kpi-label">Low Stock (&le;5)</span>
+        <strong id="kpiLowStock" class="text-amber">0</strong>
+      </div>
+      <div class="card kpi">
+        <span class="kpi-label">At-Risk Value (&le;15d)</span>
+        <strong id="kpiAtRisk" class="text-red">₹0</strong>
+      </div>
+    </section>
+
+    <!-- Input Panel -->
+    <section class="card composer">
+      <div class="composer-row">
+        <input
+          id="textInput"
+          type="text"
+          placeholder="e.g. 10 Maggi aayi 11 mein MRP 14, ya 'Aaj ka profit kitna hua?'"
+        />
+        <label class="btn btn-ghost file-btn" title="Attach product or bill photo">
+          Photo
+          <input id="imageInput" type="file" accept="image/*" hidden />
+        </label>
+        <button id="voiceBtn" class="btn btn-ghost" title="Record Hindi/Hinglish voice note">
+          Mic
+        </button>
+        <button id="sendBtn" class="btn btn-primary">Send</button>
+      </div>
+      <div id="attachmentStatus" class="status-line"></div>
+      <div id="replyBox" class="reply-box hidden"></div>
+    </section>
+
+    <!-- Alerts Panel -->
+    <section id="alertsPanel" class="card alerts-panel hidden">
+      <div class="section-head">
+        <h2>High-Priority Alerts</h2>
+        <button id="closeAlertsBtn" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <div id="alertsContent" class="alerts-grid"></div>
+    </section>
+
+    <!-- Inventory Table -->
+    <section class="card table-card">
+      <div class="section-head">
+        <h2>Live Inventory</h2>
+        <input id="searchInput" type="text" class="search-input" placeholder="Search items..." />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Expiry</th>
+              <th>Stock</th>
+              <th>Sold</th>
+              <th>Cost</th>
+              <th>MRP</th>
+              <th>Distributor</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody">
+            <tr><td colspan="7" class="empty">Loading inventory...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
