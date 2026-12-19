@@ -58,7 +58,7 @@ def format_daily_closing_report() -> str:
     today_rows = [r for r in records if str(r.get("date", "")).strip() == today]
 
     if not today_rows:
-        return f"*Chotu AI — Aaj Ka Hisaab ({today})*\nAaj koi sale record nahi hui."
+        return f"*Galla AI — Aaj Ka Hisaab ({today})*\nAaj koi sale record nahi hui."
 
     total_rev = sum(float(r.get("revenue") or 0) for r in today_rows)
     total_prof = sum(float(r.get("profit") or 0) for r in today_rows)
@@ -68,7 +68,7 @@ def format_daily_closing_report() -> str:
     ]
 
     return (
-        f"*Chotu AI — Aaj Ka Hisaab ({today})*\n\n"
+        f"*Galla AI — Aaj Ka Hisaab ({today})*\n\n"
         + "\n".join(lines)
         + f"\n\n*Total Revenue:* ₹{total_rev:.2f}\n*Total Profit:* ₹{total_prof:.2f}"
     )

@@ -12,7 +12,7 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 FALLBACK_MODELS = [MODEL_ID, "gemini-2.5-flash", "gemini-2.5-flash-lite"]
 
 SYSTEM_PROMPT = """
-You are Chotu AI, a smart kirana store assistant in India.
+You are Galla AI, a smart kirana store assistant in India.
 You will receive THREE live snapshots: (1) Inventory (with pre-calculated days left to expiry), (2) Today's & 7-Day Sales Log, and (3) Udhaar Khata, plus the shopkeeper's text, voice note, or photo.
 
 First decide `intent`:

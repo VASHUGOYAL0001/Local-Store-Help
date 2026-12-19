@@ -1,6 +1,6 @@
-# Chotu AI — Kirana Store Inventory & Khata Assistant
+# Galla AI — Kirana Store Inventory & Khata Assistant
 
-Chotu AI is a WhatsApp-first and web-dashboard assistant for Indian kirana stores. Shopkeepers can manage inventory, daily sales, expiry alerts, and customer udhaar using natural Hinglish text, voice notes, or photos.
+Galla AI is a WhatsApp-first and web-dashboard assistant for Indian kirana stores. Shopkeepers can manage inventory, daily sales, expiry alerts, and customer udhaar using natural Hinglish text, voice notes, or photos.
 
 ## Features
 - **Multi-Modal Input:** Understands Hinglish text, voice notes, and product/bill photos via Gemini.

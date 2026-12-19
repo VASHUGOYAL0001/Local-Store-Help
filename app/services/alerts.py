@@ -74,7 +74,7 @@ async def build_alerts_data(lat: float = 28.9931, lon: float = 77.0151) -> dict:
 
 
 def format_alerts_whatsapp(d: dict) -> str:
-    parts = ["*Chotu AI — High Priority Alerts*"]
+    parts = ["*Galla AI — High Priority Alerts*"]
     if d["urgent_expiry"]:
         parts.append("\n*URGENT EXPIRY (<=5 days):*\n" + "\n".join(f"• {x}" for x in d["urgent_expiry"]))
     if d["nearby_places"]:

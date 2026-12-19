@@ -5,7 +5,7 @@ from app.routes import web, webhook
 from app.services.alerts import morning_alert_loop
 from fastapi.staticfiles import StaticFiles
 
-app = FastAPI(title="Chotu AI v4")
+app = FastAPI(title="Galla AI v4")
 
 app.add_middleware(
     CORSMiddleware,
