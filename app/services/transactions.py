@@ -14,6 +14,10 @@ def get_transactions_sheet():
         return ws
 
 
+def get_all_sales() -> list:
+    return get_transactions_sheet().get_all_records()
+
+
 def log_sale(item_name: str, qty: float, unit: str, revenue: float, profit: float):
     ws = get_transactions_sheet()
     today = datetime.now().strftime("%Y-%m-%d")
@@ -21,7 +25,7 @@ def log_sale(item_name: str, qty: float, unit: str, revenue: float, profit: floa
 
 
 def get_sales_summary_context() -> str:
-    records = get_transactions_sheet().get_all_records()
+    records = get_all_sales()
     if not records:
         return "Sales Log: No sales recorded yet."
 
@@ -53,7 +57,7 @@ def get_sales_summary_context() -> str:
 
 
 def format_daily_closing_report() -> str:
-    records = get_transactions_sheet().get_all_records()
+    records = get_all_sales()
     today = datetime.now().strftime("%Y-%m-%d")
     today_rows = [r for r in records if str(r.get("date", "")).strip() == today]
 

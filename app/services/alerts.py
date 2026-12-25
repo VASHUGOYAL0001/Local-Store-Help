@@ -5,6 +5,9 @@ from app.config import OWNER_WHATSAPP_NUMBER
 from app.services.sheets import get_all_records
 from app.services.transactions import format_daily_closing_report
 from app.services.whatsapp import send_whatsapp_message
+from app.services.sheets import get_all_records
+from app.services.transactions import get_all_sales  # adjust to your sales-log reader function
+from app.services.demand import analyze_demand_and_stock
 
 
 async def fetch_nearby_places(lat: float, lon: float) -> list:
@@ -39,6 +42,9 @@ async def build_alerts_data(lat: float = 28.9931, lon: float = 77.0151) -> dict:
     records = get_all_records()
     low_stock, urgent_expiry, discount_expiry = [], [], []
     today = datetime.now()
+    inventory = get_all_records()
+    sales = get_all_sales()  # pass [] if your sales tab isn't wired yet
+    demand_report = analyze_demand_and_stock(inventory, sales)
 
     for row in records:
         qty = float(row.get("quantity") or 0)
@@ -74,20 +80,82 @@ async def build_alerts_data(lat: float = 28.9931, lon: float = 77.0151) -> dict:
 
 
 def format_alerts_whatsapp(d: dict) -> str:
-    parts = ["*Galla AI — High Priority Alerts*"]
-    if d["urgent_expiry"]:
-        parts.append("\n*URGENT EXPIRY (<=5 days):*\n" + "\n".join(f"• {x}" for x in d["urgent_expiry"]))
-    if d["nearby_places"]:
-        parts.append("\n*Nearby NGOs / Gurudwaras:*\n" + "\n".join(f"• {p['name']}: {p['maps_url']}" for p in d["nearby_places"][:3]))
-    if d["low_stock"]:
-        parts.append("\n*LOW STOCK (<=5):*\n" + "\n".join(f"• {x}" for x in d["low_stock"]))
-    if d["discount_expiry"]:
-        parts.append("\n*EXPIRING SOON (6-30 days):*\n" + "\n".join(f"• {x}" for x in d["discount_expiry"]))
-    if d["promo_msg"]:
-        parts.append(f"\n*Ready Promo:* {d['promo_msg']}")
-    if len(parts) == 1:
-        return "Sab badhiya hai bhaiya! Koi high alert nahi hai aaj."
-    return "\n".join(parts)
+    lines = ["📊 *Galla AI — Aaj Ke Alerts*"]
+    has_any_alert = False
+
+    # 1. Weather alert (if your build_alerts_data includes weather)
+    weather = d.get("weather")
+    if weather:
+        if isinstance(weather, dict) and weather.get("alert"):
+            lines.append(f"\n🌦️ *Weather:* {weather['alert']}")
+            has_any_alert = True
+        elif isinstance(weather, str) and weather.strip():
+            lines.append(f"\n🌦️ *Weather:* {weather.strip()}")
+            has_any_alert = True
+
+    # 2. Dynamic Demand, Spike & Festival Alerts
+    demand = d.get("demand", {})
+
+    if demand.get("festival_phase") == "pre":
+        lines.append(
+            f"\n🎉 *{demand['festival_name']} {demand['days_to_festival']} din mein hai!* "
+            "Festival items ka demand multiplier active hai."
+        )
+        has_any_alert = True
+
+    if demand.get("demand_spikes"):
+        lines.append("\n🔥 *Sudden Demand Spikes:*")
+        for s in demand["demand_spikes"]:
+            lines.append(
+                f"• {s['name']}: {s['recent_ads']}/day "
+                f"(normal {s['normal_ads']}/day, {s['spike_ratio']}x) — Stock: {s['qty']}"
+            )
+        has_any_alert = True
+
+    if demand.get("urgent_low_stock"):
+        lines.append("\n🚨 *Urgent Low Stock (Aaj Mangwao):*")
+        for item in demand["urgent_low_stock"]:
+            lines.append(f"• {item['name']} ({item['qty']} left) — {item['reason']}")
+        has_any_alert = True
+
+    if demand.get("routine_low_stock"):
+        lines.append("\n📦 *Routine Low Stock (1–3 din mein):*")
+        for item in demand["routine_low_stock"]:
+            lines.append(f"• {item['name']} ({item['qty']} left) — {item['reason']}")
+        has_any_alert = True
+
+    if demand.get("taper_suppressed"):
+        lines.append("\n🛑 *Stop Reorder (Festival Khatam Hone Wala Hai):*")
+        for t in demand["taper_suppressed"]:
+            lines.append(f"• {t['name']} ({t['qty']} left) — {t['reason']}")
+        has_any_alert = True
+
+    if demand.get("post_festival_cleanup"):
+        lines.append("\n🧹 *Post-Festival Leftover Alert:*")
+        for c in demand["post_festival_cleanup"]:
+            lines.append(f"• {c['name']} ({c['qty']} bache) — {c['hint']}")
+        has_any_alert = True
+
+    # 3. Expiring Soon (keeps your existing expiry alerts intact)
+    expiring = d.get("expiring") or d.get("expiring_soon") or []
+    if expiring:
+        lines.append("\n⏳ *Expiring Soon:*")
+        for item in expiring:
+            if isinstance(item, dict):
+                name = item.get("name") or item.get("Item") or "Item"
+                qty = item.get("quantity") or item.get("qty") or ""
+                days = item.get("days_left")
+                exp_str = f"{days} din mein" if days is not None else item.get("expiry", "")
+                lines.append(f"• {name} ({qty} left) — Exp: {exp_str}")
+            else:
+                lines.append(f"• {item}")
+        has_any_alert = True
+
+    # 4. Fallback if everything is healthy
+    if not has_any_alert:
+        return "✅ *Galla AI Alerts:* Sab kuch theek hai bhaiya! Aaj koi urgent stock ya expiry alert nahi hai."
+
+    return "\n".join(lines)
 
 
 async def morning_alert_loop():
