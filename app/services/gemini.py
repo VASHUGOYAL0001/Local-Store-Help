@@ -1,4 +1,6 @@
+import json
 import time
+from typing import Optional, Dict, Any
 from google import genai
 from google.genai import types
 from app.config import GEMINI_API_KEY, MODEL_ID
@@ -39,12 +41,39 @@ First decide `intent`:
   - Fixing/mass-editing -> action="edit", name (current name), and fill only changed fields: new_name, new_expiry, set_quantity, distributor, price_bought_for, mrp.
   - Deleting stock -> action="delete", name (and optional `expiry`).
   - Format dates as YYYY-MM-DD.
+
+CROSS-QUESTIONING RULES (VERY IMPORTANT):
+- NEVER assume quantity = 1 when the shopkeeper did not state a number (e.g., "ataa bika", "maggi bika", "cheeni aayi"). If NO number/quantity is explicitly mentioned for add/sell, you MUST set `needs_clarification=true` and leave `items` with the item name (or empty).
+- If `intent="udhaar"` and `action` is "add" or "pay", and `customer_name` OR `amount` is missing (e.g., "200 ka udhaar likh"), you MUST set `needs_clarification=true` and ask for the missing field. Do NOT return `needs_clarification=false`.
+- If an item name matches multiple different SKUs in Inventory (e.g., "Tel diya" when both Mustard Oil and Sunflower Oil exist), set `needs_clarification=true` and ask with numbered options.
+- NEVER ask for things you can default or infer from Inventory (units, MRP, cash payment).
+- Keep `clarification_question` under 15 words in natural spoken Hinglish.
+- If PENDING CONVERSATION is provided below:
+  - Read the previous Shopkeeper + Galla AI turns carefully.
+  - If the shopkeeper's new message answers the question (e.g., "3 packet", "Ramesh", "5 kg"), combine it with the previous turn, set `is_new_topic=false`, and set `needs_clarification=false`.
+  - ONLY set `is_new_topic=true` if the new message is clearly a completely different transaction.
 """
 
 
-def analyze_message(extra_contents: list) -> ExtractionResult:
+def analyze_message(
+    extra_contents: list,
+    pending: Optional[Dict[str, Any]] = None,
+) -> ExtractionResult:
     context = f"{get_inventory_context()}\n\n{get_sales_summary_context()}\n\n{get_udhaar_context()}"
-    contents = [context] + extra_contents
+    contents = [context]
+
+    if pending:
+        history_text = "\n".join(pending.get("history", []))
+        pending_prompt = (
+            "PENDING CONVERSATION (PREVIOUS TURNS):\n"
+            f"{history_text}\n"
+            f"Previous partial JSON: {json.dumps(pending['partial_data'], ensure_ascii=False)}\n\n"
+            "Combine the shopkeeper's new reply below with the previous turn above "
+            "(or set is_new_topic=true ONLY if they started a completely different transaction)."
+        )
+        contents.append(pending_prompt)
+
+    contents.extend(extra_contents)
     last_err = None
 
     for model_name in FALLBACK_MODELS:

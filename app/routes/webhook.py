@@ -2,11 +2,8 @@ from fastapi import APIRouter, Request, Response, BackgroundTasks
 from google.genai import types
 from app.config import WHATSAPP_VERIFY_TOKEN
 from app.services.whatsapp import send_whatsapp_message, send_whatsapp_voice_note, download_whatsapp_media
-from app.services.gemini import analyze_message
-from app.services.sheets import update_sheet, build_distributor_reorder
-from app.services.alerts import build_alerts_data, format_alerts_whatsapp
-from app.services.udhaar import handle_udhaar
-from app.services.voice import is_voice_enabled, set_voice_enabled, text_to_speech_bytes
+from app.services.voice import is_voice_enabled, text_to_speech_bytes
+from app.services.processor import process_shopkeeper_message
 
 router = APIRouter()
 
@@ -25,47 +22,40 @@ async def handle_whatsapp_message(msg: dict, sender: str):
     try:
         msg_type = msg.get("type")
         contents = []
+        raw_text = ""
+        user_summary = ""
 
         if msg_type == "text":
-            contents.append(f"Shopkeeper text: {msg['text']['body']}")
+            raw_text = msg["text"]["body"].strip()
+            user_summary = raw_text
+            contents.append(f"Shopkeeper text: {raw_text}")
         elif msg_type == "audio":
+            user_summary = "(voice note)"
             audio_bytes, mime_type = await download_whatsapp_media(msg["audio"]["id"])
             contents.append(types.Part.from_bytes(data=audio_bytes, mime_type=mime_type))
         elif msg_type == "image":
+            user_summary = "(photo)"
             img_bytes, mime_type = await download_whatsapp_media(msg["image"]["id"])
             if msg["image"].get("caption"):
-                contents.append(f"Shopkeeper caption: {msg['image']['caption']}")
+                raw_text = msg["image"]["caption"].strip()
+                user_summary = raw_text
+                contents.append(f"Shopkeeper caption: {raw_text}")
             contents.append(types.Part.from_bytes(data=img_bytes, mime_type=mime_type))
         else:
             await reply_user(sender, "Abhi main sirf text, voice note, aur photo samajh sakta hoon.")
             return
 
-        result = analyze_message(contents)
+        out = await process_shopkeeper_message(
+            user_id=sender,
+            contents=contents,
+            raw_text=raw_text,
+            user_summary=user_summary,
+        )
 
-        if result.intent == "settings" and result.voice_reply is not None:
-            reply = set_voice_enabled(result.voice_reply)
-            await reply_user(sender, reply)
-            return
+        reply = out["reply"]
+        if out.get("append_logs") and out.get("logs"):
+            reply = f"{reply}\n\n" + "\n".join(f"• {l}" for l in out["logs"])
 
-        if result.intent == "reorder":
-            await reply_user(sender, build_distributor_reorder(result.distributor_name))
-            return
-
-        if result.intent == "udhaar" and result.udhaar:
-            await reply_user(sender, handle_udhaar(result.udhaar))
-            return
-
-        if result.intent == "alerts":
-            d = await build_alerts_data()
-            await reply_user(sender, format_alerts_whatsapp(d))
-            return
-
-        if result.intent == "query":
-            await reply_user(sender, result.reply_hinglish)
-            return
-
-        logs = update_sheet(result.items)
-        reply = f"{result.reply_hinglish}\n\n" + "\n".join(f"• {l}" for l in logs)
         await reply_user(sender, reply)
     except Exception as e:
         print("WHATSAPP HANDLE ERROR:", repr(e))

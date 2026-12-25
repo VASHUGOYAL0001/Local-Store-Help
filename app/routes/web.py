@@ -3,11 +3,10 @@ from typing import Optional
 from fastapi import APIRouter, UploadFile, File, Form, Query
 from fastapi.responses import HTMLResponse
 from google.genai import types
-from app.services.sheets import get_all_records, can_undo, restore_last_snapshot, update_sheet, build_distributor_reorder
-from app.services.gemini import analyze_message
-from app.services.alerts import build_alerts_data, format_alerts_whatsapp
-from app.services.udhaar import handle_udhaar, get_all_udhaar
-from app.services.voice import set_voice_enabled
+from app.services.sheets import get_all_records, can_undo, restore_last_snapshot
+from app.services.alerts import build_alerts_data
+from app.services.udhaar import get_all_udhaar
+from app.services.processor import process_shopkeeper_message
 
 router = APIRouter()
 
@@ -67,32 +66,44 @@ async def process_input(
 ):
     try:
         contents = []
+        raw_text = ""
+        user_summary = ""
+
         if text and text.strip():
-            contents.append(f"Shopkeeper text: {text.strip()}")
+            raw_text = text.strip()
+            user_summary = raw_text
+            contents.append(f"Shopkeeper text: {raw_text}")
         if image:
-            contents.append(types.Part.from_bytes(data=await image.read(), mime_type=image.content_type or "image/jpeg"))
+            user_summary = user_summary or "(photo)"
+            contents.append(
+                types.Part.from_bytes(
+                    data=await image.read(),
+                    mime_type=image.content_type or "image/jpeg",
+                )
+            )
         if audio:
-            contents.append(types.Part.from_bytes(data=await audio.read(), mime_type=audio.content_type or "audio/webm"))
+            user_summary = user_summary or "(voice note)"
+            contents.append(
+                types.Part.from_bytes(
+                    data=await audio.read(),
+                    mime_type=audio.content_type or "audio/webm",
+                )
+            )
 
         if not contents:
             return {"error": "Please provide text, photo, or voice note."}
 
-        result = analyze_message(contents)
-
-        if result.intent == "settings" and result.voice_reply is not None:
-            return {"reply": set_voice_enabled(result.voice_reply), "logs": ["Settings updated"], "parsed": []}
-        if result.intent == "reorder":
-            return {"reply": build_distributor_reorder(result.distributor_name), "logs": ["Reorder drafted"], "parsed": []}
-        if result.intent == "udhaar" and result.udhaar:
-            return {"reply": handle_udhaar(result.udhaar), "logs": ["Udhaar updated"], "parsed": []}
-        if result.intent == "alerts":
-            d = await build_alerts_data()
-            return {"reply": format_alerts_whatsapp(d), "logs": ["Alerts fetched"], "parsed": []}
-        if result.intent == "query":
-            return {"reply": result.reply_hinglish, "logs": ["Answered query"], "parsed": []}
-
-        logs = update_sheet(result.items)
-        return {"reply": result.reply_hinglish, "logs": logs, "parsed": [i.model_dump() for i in result.items]}
+        out = await process_shopkeeper_message(
+            user_id="web_user",
+            contents=contents,
+            raw_text=raw_text,
+            user_summary=user_summary,
+        )
+        return {
+            "reply": out["reply"],
+            "logs": out["logs"],
+            "parsed": out["parsed"],
+        }
     except Exception as e:
         print("PROCESS ERROR:", repr(e))
         return {"error": str(e)}
